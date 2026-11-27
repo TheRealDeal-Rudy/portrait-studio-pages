@@ -124,7 +124,10 @@ button:disabled{opacity:.6;cursor:wait}
 .card-header-image{
   position:absolute;left:50%;transform:translateX(-50%);
   top:calc((100% - var(--paper-bottom)) * .0685);
-  width:auto;height:calc(var(--print-width) * .058)
+  width:calc(var(--print-width) * .087 + 10px);height:auto;
+  /* Short previews have less room between the header and the portrait. */
+  max-width:max(0px,calc(12cqh - 20px));
+  aspect-ratio:1;object-fit:cover
 }
 .portrait-details{position:absolute;top:50.4%;width:100%;transform:translateY(-50%)}
 .portrait-frame{position:relative;margin-inline:auto;width:64%;aspect-ratio:186/239;overflow:hidden;--notch-width:max(26%,calc(var(--badge-length,2) * 7cqw + 2.5cqw))}
