@@ -344,11 +344,10 @@ function newPaperMotion() {
 const patterns = [...document.querySelectorAll("canvas[data-pattern]")].map(canvas => ({
   canvas, ctx: canvas.getContext("2d"), paper: canvas.dataset.pattern === "paper" ? newPaperMotion() : null,
   overlay: canvas.closest(".portrait-sheet")?.querySelector(".portrait-overlay"),
-  perimeter: canvas.closest(".full-size")?.querySelector(".perimeter-contour"),
   t: Math.random() * 12, shift: 0, goal: Math.random() * 2 - 1, age: 0, duration: 3 + Math.random() * 6
 }));
 
-function measureCardLayers(p) {
+function measurePortraitOverlay(p) {
   if (!p.overlay) return;
   const paper = p.canvas.getBoundingClientRect();
   const frame = p.overlay.parentElement.getBoundingClientRect();
@@ -358,11 +357,6 @@ function measureCardLayers(p) {
   p.overlay.width = Math.round(frame.width * dpr);
   p.overlay.height = Math.round(frame.height * dpr);
   const stage = p.field.element.getBoundingClientRect();
-  if (p.perimeter) {
-    p.perimeter.width = Math.round(stage.width * dpr);
-    p.perimeter.height = Math.round(stage.height * dpr);
-    p.paperOffset = { x: paper.left - stage.left, y: paper.top - stage.top };
-  }
   p.overlayFrame = { x: frame.left - stage.left, y: frame.top - stage.top, width: frame.width, height: frame.height };
   p.overlayRegion = [
     (frame.left - paper.left) / paper.width, (frame.top - paper.top) / paper.height,
@@ -509,26 +503,6 @@ function drawPaperBands(ctx, motion, t, shift, shortSide) {
   ctx.restore();
 }
 
-const perimeterPath = new Path2D(
-  "M 1 .04 C .96 .55 .58 1.04 .02 .98 C -.50 .94 -.99 .66 -1.02 .04 " +
-  "C -1.06 -.43 -.59 -1.02 -.06 -1.03 C .22 -1.03 .41 -.88 .62 -.78 " +
-  "C .88 -.63 1.04 -.29 1 .04 Z"
-);
-
-function drawPerimeter(ctx, width, height, angle) {
-  // Between the short half-side and half-diagonal: arcs cross the edges on any aspect ratio.
-  const radius = .445 * Math.hypot(width, height);
-  ctx.save();
-  ctx.translate(width / 2, height / 2);
-  ctx.rotate(angle);
-  ctx.globalAlpha = .78;
-  ctx.strokeStyle = stripeInk(ctx.createLinearGradient(-radius, 0, radius, 0), .55);
-  ctx.scale(radius, radius);
-  ctx.lineWidth = 1.1 / radius;
-  ctx.stroke(perimeterPath);
-  ctx.restore();
-}
-
 function drawPattern(p) {
   const { canvas, ctx, t, shift } = p;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -559,19 +533,6 @@ function drawPattern(p) {
     drawEdgeStripes(ctx, p.paper.stripes, t, Math.min(w, h));
   }
   ctx.restore();
-  if (p.perimeter && p.paperOffset) {
-    // Only the full card has this screen-sized contour. The thumbnail keeps its paper ribbons.
-    const angle = p.paper.rotation + .8 * t;
-    const rim = p.perimeter.getContext("2d");
-    const width = p.perimeter.width / dpr, height = p.perimeter.height / dpr;
-    rim.setTransform(dpr, 0, 0, dpr, 0, 0);
-    rim.clearRect(0, 0, width, height);
-    drawPerimeter(rim, width, height, angle);
-    ctx.save();
-    ctx.translate(-p.paperOffset.x, -p.paperOffset.y);
-    drawPerimeter(ctx, width, height, angle);
-    ctx.restore();
-  }
   drawPortraitOverlay(p);
 }
 
@@ -713,13 +674,12 @@ function drawField(field, dt) {
 }
 const canvasResize = new ResizeObserver(() => {
   for (const p of patterns) {
-    measureCardLayers(p);
+    measurePortraitOverlay(p);
     drawPattern(p);
   }
 });
 for (const p of patterns) {
   canvasResize.observe(p.canvas);
-  if (p.perimeter) canvasResize.observe(p.perimeter);
   if (p.overlay) canvasResize.observe(p.overlay.parentElement);
 }
 const fieldResize = new ResizeObserver(() => {
