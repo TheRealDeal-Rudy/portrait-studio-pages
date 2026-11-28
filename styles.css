@@ -136,9 +136,9 @@ button:disabled{opacity:.6;cursor:wait}
 .card-print{position:absolute;top:0;bottom:var(--paper-bottom);left:50%;transform:translateX(-50%);width:var(--print-width)}
 .card-header{
   position:absolute;left:50%;transform:translateX(-50%);
-  top:calc((100% - var(--paper-bottom)) * .0685 + 15px);
-  height:calc(var(--print-width) * .087 + 10px);
-  max-height:max(0px,calc(12cqh - 20px));
+  top:calc((100% - var(--paper-bottom)) * .055);
+  height:calc(var(--print-width) * .122 + 14px);
+  max-height:max(0px,calc(16.8cqh - 28px));
   width:auto;
 }
 .card-header-image{display:block;height:100%;width:auto;object-fit:contain}
@@ -151,7 +151,7 @@ button:disabled{opacity:.6;cursor:wait}
 .portrait-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:.23;pointer-events:none}
 .portrait[hidden]+.portrait-overlay{display:none}
 .monogram{font:italic 24cqw/1 "Instrument Serif",Georgia,serif;color:#506b59}
-.badge-value{font:700 7.2cqw/1 Arial,sans-serif}
+.badge-value{font:700 9.2cqw/1 Arial,sans-serif}
 .card-name,.card-detail{width:92%;margin-inline:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-name{margin-top:2.3cqw;height:8.56cqw;font-weight:700;line-height:1.18;color:#101010;letter-spacing:-.024em}
 .card-detail{margin-top:1.6cqw;height:6.2cqw;line-height:1.18;color:#777}
