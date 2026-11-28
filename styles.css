@@ -113,6 +113,8 @@ button:disabled{opacity:.6;cursor:wait}
 }
 .color-sweep[data-color=red]{--sweep-rgb:228 73 90}
 .color-sweep[data-color=yellow]{--sweep-rgb:250 195 72}
+.color-sweep[data-color=light-blue]{--sweep-rgb:125 204 240}
+.color-sweep[data-color=green]{--sweep-rgb:86 190 132}
 .portrait-sheet{
   /* The colored stage in the reference is 694 by 1186. Its paper is 642 wide. */
   --print-width:min(92.5cqw,54.13cqh);--qr-width:.34;--caption-size:clamp(10px,1.65cqh,16px);

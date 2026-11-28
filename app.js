@@ -619,12 +619,18 @@ function radiusForCoverage(field, centerX, centerY, aspect, share) {
   return low;
 }
 
+const sweepColors = ["red", "yellow", "light-blue", "green"];
+
+function setSweepColor(field, color) {
+  field.sweep.dataset.color = color;
+  field.rgb = getComputedStyle(field.sweep).getPropertyValue("--sweep-rgb");
+}
+
 function resetField(field) {
   field.pass = null;
   field.glow = null;
   field.sweep.hidden = true;
-  field.sweep.dataset.color = "red";
-  field.rgb = getComputedStyle(field.sweep).getPropertyValue("--sweep-rgb");
+  setSweepColor(field, sweepColors[0]);
 }
 
 function drawField(field, dt) {
@@ -640,8 +646,8 @@ function drawField(field, dt) {
   field.pass.age += dt;
   if (field.pass.age <= 0) return;
   if (field.pass.age >= field.pass.duration) {
-    field.sweep.dataset.color = field.sweep.dataset.color === "red" ? "yellow" : "red";
-    field.rgb = getComputedStyle(field.sweep).getPropertyValue("--sweep-rgb");
+    const next = (sweepColors.indexOf(field.sweep.dataset.color) + 1) % sweepColors.length;
+    setSweepColor(field, sweepColors[next]);
     field.pass = newPass();
   }
   const pass = field.pass, progress = pass.age / pass.duration;
