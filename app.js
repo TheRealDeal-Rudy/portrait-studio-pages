@@ -16,7 +16,7 @@ function readCard() {
       name: value.name.slice(0, 60),
       detail: typeof value.detail === "string" ? value.detail.slice(0, 64) : "",
       badge: typeof value.badge === "string" ? value.badge.slice(0, 4) : "",
-      photo: typeof value.photo === "string" && value.photo.startsWith("data:image/jpeg;base64,") ? value.photo : ""
+      photo: typeof value.photo === "string" && /^data:image\/(jpeg|png);base64,/.test(value.photo) ? value.photo : ""
     };
   } catch { return null; }
 }
@@ -56,6 +56,7 @@ function fillCard(host, data) {
   if (!data.photo) img.removeAttribute("src");
   img.hidden = !data.photo;
   img.alt = data.photo ? "Portrait of " + name.textContent : "";
+  field(".monogram").hidden = Boolean(data.photo);
   field(".monogram").textContent = (data.name.trim() || "Your portrait").split(/\s+/u).slice(0, 2).map(s => Array.from(s)[0]).join("").toUpperCase();
   fitText(name, 7.25);
   fitText(detail, 5.25);
@@ -128,6 +129,7 @@ function showRoute() {
   nextCodeAt = qrStart + codeDelay();
   updateCodes(qrStart);
   pageRoot.classList.toggle("studio-open", page !== "home");
+  pageRoot.classList.toggle("editing", page === "edit");
   document.querySelector('meta[name="theme-color"]').content = page === "home" ? "#fafaf7" : "#223D4E";
   sizeStudioWindow();
   if (page !== "home") byId("notice").textContent = "";
@@ -187,21 +189,55 @@ async function cropPortrait(file) {
   if (file.size > 16 * 1024 * 1024) throw new Error("Choose a photo smaller than 16 MB.");
   const url = URL.createObjectURL(file);
   try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    // The visible frame in the reference measures about 186 by 239 pixels.
-    canvas.width = 558;
-    canvas.height = 717;
-    const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-    const w = canvas.width / scale, h = canvas.height / scale;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#f1f2ee";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", .87);
+    return await transparentPortrait(url);
   } finally { URL.revokeObjectURL(url); }
+}
+
+async function transparentPortrait(url) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 558;
+  canvas.height = 717;
+  const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+  const w = canvas.width / scale, h = canvas.height / scale;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 0, 0, canvas.width, canvas.height);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let hasAlpha = false, visible = false;
+  for (let i = 3; i < pixels.length; i += 4) {
+    hasAlpha ||= pixels[i] < 255;
+    visible ||= pixels[i] > 0;
+    if (hasAlpha && visible) break;
+  }
+  if (!visible) throw new Error("This picture is fully transparent. Choose a portrait with visible pixels.");
+  if (!hasAlpha) {
+    const { removePortraitBackground } = await import("./portrait-cutout.js");
+    await removePortraitBackground(canvas);
+  }
+  return canvas.toDataURL("image/png");
+}
+
+async function updateOldPortrait() {
+  const original = saved?.photo;
+  if (!original?.startsWith("data:image/jpeg;")) return;
+  try {
+    const photo = await transparentPortrait(original);
+    const current = readCard();
+    if (current?.photo !== original) return;
+    localStorage.setItem(key, JSON.stringify({ ...current, photo }));
+    if (saved?.photo === original) {
+      saved.photo = photo;
+      fillCard(byId("saved-card"), saved);
+    }
+    if (draft.photo === original) {
+      draft.photo = photo;
+      fillCard(byId("draft-card"), draft);
+    }
+  } catch {
+    // Keep the previously saved portrait available if processing or storage fails.
+  }
 }
 
 byId("file-field").addEventListener("change", async event => {
@@ -209,7 +245,7 @@ byId("file-field").addEventListener("change", async event => {
   if (!file) return;
   const version = ++fileVersion;
   byId("save-card").disabled = true;
-  byId("form-status").textContent = "Preparing your photo…";
+  byId("form-status").textContent = "Preparing your cutout on this device…";
   try {
     const photo = await cropPortrait(file);
     if (version !== fileVersion) return;
@@ -229,6 +265,9 @@ byId("file-field").addEventListener("change", async event => {
 
 byId("remove-photo").addEventListener("click", () => {
   fileVersion++;
+  byId("file-field").value = "";
+  byId("save-card").disabled = false;
+  byId("form-status").textContent = "";
   draft.photo = "";
   byId("save-card").disabled = false;
   byId("file-field").value = "";
@@ -304,8 +343,57 @@ function newPaperMotion() {
 
 const patterns = [...document.querySelectorAll("canvas[data-pattern]")].map(canvas => ({
   canvas, ctx: canvas.getContext("2d"), paper: canvas.dataset.pattern === "paper" ? newPaperMotion() : null,
+  overlay: canvas.closest(".portrait-sheet")?.querySelector(".portrait-overlay"),
   t: Math.random() * 12, shift: 0, goal: Math.random() * 2 - 1, age: 0, duration: 3 + Math.random() * 6
 }));
+
+function measurePortraitOverlay(p) {
+  if (!p.overlay) return;
+  const paper = p.canvas.getBoundingClientRect();
+  const frame = p.overlay.parentElement.getBoundingClientRect();
+  p.overlayRegion = null;
+  if (!paper.width || !frame.width) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  p.overlay.width = Math.round(frame.width * dpr);
+  p.overlay.height = Math.round(frame.height * dpr);
+  const stage = p.field.element.getBoundingClientRect();
+  p.overlayFrame = { x: frame.left - stage.left, y: frame.top - stage.top, width: frame.width, height: frame.height };
+  p.overlayRegion = [
+    (frame.left - paper.left) / paper.width, (frame.top - paper.top) / paper.height,
+    frame.width / paper.width, frame.height / paper.height
+  ];
+}
+
+function drawPortraitOverlay(p) {
+  if (!p.overlayRegion || motionPref.matches) return;
+  const photo = p.overlay.previousElementSibling;
+  if (photo.hidden || !photo.complete || !photo.naturalWidth) return;
+  const [x, y, w, h] = p.overlayRegion;
+  const { width, height } = p.overlay;
+  const ctx = p.overlay.getContext("2d");
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(p.canvas, x * p.canvas.width, y * p.canvas.height,
+    w * p.canvas.width, h * p.canvas.height, 0, 0, width, height);
+  const glow = p.field.glow;
+  if (glow) {
+    const frame = p.overlayFrame;
+    ctx.save();
+    ctx.scale(width / frame.width, height / frame.height);
+    ctx.translate(glow.x - frame.x, glow.y - frame.y);
+    ctx.scale(glow.aspect, 1);
+    const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, glow.radius);
+    wash.addColorStop(0, "rgb(" + p.field.rgb + " / .6)");
+    wash.addColorStop(.55, "rgb(" + p.field.rgb + " / .42)");
+    wash.addColorStop(1, "rgb(" + p.field.rgb + " / 0)");
+    ctx.fillStyle = wash;
+    ctx.fillRect(-glow.radius, -glow.radius, 2 * glow.radius, 2 * glow.radius);
+    ctx.restore();
+  }
+  // Tint the person only. Transparent pixels already show the original paper.
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(photo, 0, 0, width, height);
+  ctx.globalCompositeOperation = "source-over";
+}
 
 function restartPaper(host) {
   const p = patterns.find(p => p.paper && host.contains(p.canvas));
@@ -445,6 +533,7 @@ function drawPattern(p) {
     drawEdgeStripes(ctx, p.paper.stripes, t, Math.min(w, h));
   }
   ctx.restore();
+  drawPortraitOverlay(p);
 }
 
 function newPass(opening = false) {
@@ -466,6 +555,10 @@ const fields = [...document.querySelectorAll(".color-field")].map(element => ({
   qr: element.parentElement.querySelector(".qr-frame"),
   width: 0, height: 0, slices: [], exposedArea: 0, pass: null
 }));
+for (const field of fields) {
+  const pattern = patterns.find(p => field.paper.contains(p.canvas));
+  pattern.field = field;
+}
 
 function measureField(field) {
   const bounds = field.element.getBoundingClientRect();
@@ -524,8 +617,10 @@ function radiusForCoverage(field, centerX, centerY, aspect, share) {
 
 function resetField(field) {
   field.pass = null;
+  field.glow = null;
   field.sweep.hidden = true;
   field.sweep.dataset.color = "red";
+  field.rgb = getComputedStyle(field.sweep).getPropertyValue("--sweep-rgb");
 }
 
 function drawField(field, dt) {
@@ -542,6 +637,7 @@ function drawField(field, dt) {
   if (field.pass.age <= 0) return;
   if (field.pass.age >= field.pass.duration) {
     field.sweep.dataset.color = field.sweep.dataset.color === "red" ? "yellow" : "red";
+    field.rgb = getComputedStyle(field.sweep).getPropertyValue("--sweep-rgb");
     field.pass = newPass();
   }
   const pass = field.pass, progress = pass.age / pass.duration;
@@ -568,11 +664,20 @@ function drawField(field, dt) {
   if (horizontal) y += retreat;
   else x += retreat;
   const scale = 2 * radius / size;
+  field.glow = { x: w / 2 + x, y: h / 2 + y, aspect, radius };
   field.sweep.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${scale * aspect}, ${scale})`;
   field.sweep.hidden = false;
 }
-const canvasResize = new ResizeObserver(() => patterns.forEach(drawPattern));
-patterns.forEach(p => canvasResize.observe(p.canvas));
+const canvasResize = new ResizeObserver(() => {
+  for (const p of patterns) {
+    measurePortraitOverlay(p);
+    drawPattern(p);
+  }
+});
+for (const p of patterns) {
+  canvasResize.observe(p.canvas);
+  if (p.overlay) canvasResize.observe(p.overlay.parentElement);
+}
 const fieldResize = new ResizeObserver(() => {
   for (const field of fields) {
     measureField(field);
@@ -609,4 +714,5 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 showRoute();
+updateOldPortrait();
 requestAnimationFrame(animate);

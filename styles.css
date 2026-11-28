@@ -6,7 +6,7 @@ body{margin:0;height:100vh;height:100dvh;display:grid;grid-template:minmax(0,1fr
 main{position:relative;isolation:isolate;container-type:size;width:100%;height:100%;overflow:hidden;background:var(--paper)}
 /* Keep a handset-sized viewport on larger screens. Short windows still
    have room for readable form fields and a scrollable landing page. */
-@media(min-width:600px){
+@media(min-width:600px) and (hover:hover) and (pointer:fine){
   main{height:min(666px,calc(100% - 24px));width:auto;aspect-ratio:694 / 1186;min-width:300px;max-width:100%;border-radius:6px;box-shadow:0 0 0 1px #243b301a,0 12px 40px #23383124}
 }
 button,input,a{font:inherit}
@@ -18,7 +18,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #4787
 [hidden]{display:none!important}
 .symbols{height:0;width:0;position:absolute;overflow:hidden}
 .icon{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-.shell{padding-inline:clamp(14px,4.6cqw,24px)}
+.shell{
+  --gutter:clamp(14px,4.6cqw,24px);
+  padding:env(safe-area-inset-top) max(var(--gutter),env(safe-area-inset-right))
+    env(safe-area-inset-bottom) max(var(--gutter),env(safe-area-inset-left))
+}
 #home{height:100%;overflow-y:auto;overscroll-behavior:contain}
 .subtle,.text-button{color:var(--ink);background:transparent;border:0}
 .subtle:hover,.text-button:hover{text-decoration:underline;text-underline-offset:4px}
@@ -120,6 +124,13 @@ button:disabled{opacity:.6;cursor:wait}
 .portrait-sheet > .paper{
   inset:var(--paper-top) var(--rim) var(--paper-bottom);border-radius:2.9cqmin
 }
+.saved-stage .portrait-sheet{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);width:auto;height:auto}
+@media(hover:none) and (pointer:coarse){
+  /* Blend into browser-owned chrome wherever WebKit keeps an edge outside the page. */
+  .saved-stage .color-field{
+    mask-image:linear-gradient(to bottom,transparent,#000 max(0px,calc(22px - env(safe-area-inset-top))),#000 calc(100% - max(0px,22px - env(safe-area-inset-bottom))),transparent)
+  }
+}
 .card-print{position:absolute;top:0;bottom:var(--paper-bottom);left:50%;transform:translateX(-50%);width:var(--print-width)}
 .card-header{
   position:absolute;left:50%;transform:translateX(-50%);
@@ -129,12 +140,15 @@ button:disabled{opacity:.6;cursor:wait}
   max-width:max(0px,calc(12cqh - 20px));
 }
 .card-header-image{display:block;width:100%;aspect-ratio:1;object-fit:cover}
-.card-header-label{position:absolute;left:100%;top:50%;transform:translateY(-50%);color:var(--studio-blue);font:600 14px/1 Arial,sans-serif}
+.card-header-label{position:absolute;left:100%;top:50%;transform:translateY(-50%);color:var(--forest);font:650 14px/1 "DM Sans",sans-serif}
 .portrait-details{position:absolute;top:50.4%;width:100%;transform:translateY(-50%)}
 .portrait-frame{position:relative;margin-inline:auto;width:64%;aspect-ratio:186/239;overflow:hidden;--notch-width:max(26%,calc(var(--badge-length,2) * 7cqw + 2.5cqw))}
-.portrait-art{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(140deg,#e8eee3,#c8d6cb)}
+.portrait-art{position:absolute;inset:0;display:grid;place-items:center}
+.portrait-art:has(.portrait[hidden]){background:linear-gradient(140deg,#e8eee3,#c8d6cb)}
 .portrait-frame:has(.badge-value[hidden]) .portrait-art{mask:none}
 .portrait-frame .portrait{position:absolute;inset:0}
+.portrait-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:.23;pointer-events:none}
+.portrait[hidden]+.portrait-overlay{display:none}
 .monogram{font:italic 24cqw/1 "Instrument Serif",Georgia,serif;color:#506b59}
 .badge-value{font:700 7.2cqw/1 Arial,sans-serif}
 .card-name,.card-detail{width:92%;margin-inline:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -158,17 +172,18 @@ button:disabled{opacity:.6;cursor:wait}
 .viewer-exit .icon{width:16px;height:16px;stroke-width:2.4}
 .notice{position:absolute;z-index:10;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:white;background:var(--forest);box-shadow:0 3px 15px #233c4d27;padding:11px 18px;border-radius:8px;font-size:.94rem;width:max-content;max-width:calc(100% - 28px);text-align:center}
 .notice:empty{display:none}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}.color-sweep{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}.color-sweep,.portrait-overlay{display:none}}
 
 h1[tabindex="-1"]:focus{outline:none}
 
 /* Lock the studio viewport while keeping the editor fields reachable. */
 html.studio-open{overflow:hidden;overscroll-behavior:none}
 .studio-open body{
-  position:fixed;inset-inline:0;top:var(--studio-top,0px);
-  height:100vh;height:var(--studio-height,100dvh);min-height:0;overflow:hidden;
-  overscroll-behavior:none;color:#f3f8fa;
+  position:fixed;inset:0;height:100vh;height:100dvh;min-height:0;overflow:hidden;
+  overscroll-behavior:none;color:#f3f8fa
 }
+@media(hover:none) and (pointer:coarse){html.studio-open,.studio-open body{background:var(--studio-blue)}}
+.studio-open.editing body{top:var(--studio-top,0px);bottom:auto;height:var(--studio-height,100dvh)}
 .studio-open main{background:var(--studio-blue)}
 .studio-open main>.view{height:100%;min-height:0;overflow:hidden}
 .studio-open .subtle,.studio-open .text-button{color:#f3f8fa}

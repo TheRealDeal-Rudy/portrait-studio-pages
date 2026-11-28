@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#fafaf7">
   <title>Contour — Portrait studio</title>
   <meta name="description" content="Create a personal portrait card with your own photo, details, and gently moving contour lines.">
@@ -91,11 +94,16 @@
       <div class="paper"><canvas class="linework" data-pattern="paper" aria-hidden="true"></canvas></div>
       <div class="card-size card-print">
         <div class="card-header">
-          <img class="card-header-image" draggable="false" src="assets/Son-transparent.png" alt="">
+          <img class="card-header-image" draggable="false" src="assets/mark.svg" alt="">
+          <span class="card-header-label">Contour</span>
         </div>
         <div class="portrait-details">
           <div class="portrait-frame">
-            <div class="portrait-art"><span class="monogram" aria-hidden="true"></span><img draggable="false" class="portrait" alt=""></div>
+            <div class="portrait-art">
+              <span class="monogram" aria-hidden="true"></span>
+              <img draggable="false" class="portrait" alt="" hidden>
+              <canvas class="portrait-overlay" aria-hidden="true"></canvas>
+            </div>
             <span class="badge-value"></span>
           </div>
           <div class="card-name"></div><div class="card-detail"></div>

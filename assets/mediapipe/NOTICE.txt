@@ -1,0 +1,6 @@
+MediaPipe Tasks Vision 0.10.21
+Copyright The MediaPipe Authors. Licensed under Apache License 2.0.
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.21
+
+MediaPipe SelfieSegmenter (square), float16, version 1
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite
