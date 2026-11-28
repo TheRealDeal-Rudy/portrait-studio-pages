@@ -344,10 +344,11 @@ function newPaperMotion() {
 const patterns = [...document.querySelectorAll("canvas[data-pattern]")].map(canvas => ({
   canvas, ctx: canvas.getContext("2d"), paper: canvas.dataset.pattern === "paper" ? newPaperMotion() : null,
   overlay: canvas.closest(".portrait-sheet")?.querySelector(".portrait-overlay"),
+  perimeter: canvas.closest(".full-size")?.querySelector(".perimeter-contour"),
   t: Math.random() * 12, shift: 0, goal: Math.random() * 2 - 1, age: 0, duration: 3 + Math.random() * 6
 }));
 
-function measurePortraitOverlay(p) {
+function measureCardLayers(p) {
   if (!p.overlay) return;
   const paper = p.canvas.getBoundingClientRect();
   const frame = p.overlay.parentElement.getBoundingClientRect();
@@ -357,6 +358,9 @@ function measurePortraitOverlay(p) {
   p.overlay.width = Math.round(frame.width * dpr);
   p.overlay.height = Math.round(frame.height * dpr);
   const stage = p.field.element.getBoundingClientRect();
+  p.perimeter.width = Math.round(stage.width * dpr);
+  p.perimeter.height = Math.round(stage.height * dpr);
+  p.paperOffset = { x: paper.left - stage.left, y: paper.top - stage.top };
   p.overlayFrame = { x: frame.left - stage.left, y: frame.top - stage.top, width: frame.width, height: frame.height };
   p.overlayRegion = [
     (frame.left - paper.left) / paper.width, (frame.top - paper.top) / paper.height,
@@ -503,38 +507,27 @@ function drawPaperBands(ctx, motion, t, shift, shortSide) {
   ctx.restore();
 }
 
-const contourLoop = new Path2D(
-  "M .98 -.08 C 1.02 .35 .66 .56 .39 .83 C .10 1.10 -.30 .94 -.55 .74 " +
-  "C -.81 .54 -1.01 .28 -.94 -.10 C -.89 -.44 -.64 -.85 -.25 -.92 " +
-  "C .05 -.98 .25 -.77 .54 -.71 C .87 -.64 1.05 -.40 .98 -.08 Z"
+const perimeterPath = new Path2D(
+  "M 1 .04 C .96 .55 .58 1.04 .02 .98 C -.50 .94 -.99 .66 -1.02 .04 " +
+  "C -1.06 -.43 -.59 -1.02 -.06 -1.03 C .22 -1.03 .41 -.88 .62 -.78 " +
+  "C .88 -.63 1.04 -.29 1 .04 Z"
 );
-const contourOrbits = [
-  { distance: .34, size: .105, speed: 1.55 },
-  { distance: .25, size: .075, speed: -1.9 },
-  { distance: .42, size: .085, speed: 1.25 }
-];
 
-function drawOrbitingContours(ctx, motion, t, w, h) {
-  const shortSide = Math.min(w, h);
+function drawPerimeter(ctx, width, height, angle) {
+  // Between the short half-side and half-diagonal: arcs cross the edges on any aspect ratio.
+  const radius = .445 * Math.hypot(width, height);
+  const spacing = Math.min(width, height) * .009;
   ctx.save();
-  ctx.translate(.5, .49);
-  // Use the same distance on both axes, including on tall phone screens.
-  ctx.scale(shortSide / w, shortSide / h);
-  ctx.globalAlpha = .75;
-  for (const [i, orbit] of contourOrbits.entries()) {
-    const phase = motion.rotation + i * 2 * Math.PI / contourOrbits.length;
-    const angle = phase + t * orbit.speed;
-    const distance = orbit.distance * (1 + .07 * Math.sin(3 * angle + phase));
+  ctx.translate(width / 2, height / 2);
+  ctx.rotate(angle);
+  ctx.globalAlpha = .78;
+  ctx.strokeStyle = stripeInk(ctx.createLinearGradient(-radius, 0, radius, 0), .55);
+  for (let strand = 0; strand < 4; strand++) {
+    const r = radius + strand * spacing;
     ctx.save();
-    ctx.translate(distance * Math.cos(angle), distance * Math.sin(angle));
-    ctx.rotate(phase - .65 * angle);
-    ctx.scale(orbit.size, orbit.size);
-    ctx.strokeStyle = stripeInk(ctx.createLinearGradient(-1, -.15, 1, .15), .54);
-    ctx.lineWidth = .85 / (shortSide * orbit.size);
-    for (let strand = 0; strand < 4; strand++) {
-      ctx.stroke(contourLoop);
-      ctx.scale(.90, .88);
-    }
+    ctx.scale(r, r);
+    ctx.lineWidth = .85 / r;
+    ctx.stroke(perimeterPath);
     ctx.restore();
   }
   ctx.restore();
@@ -568,9 +561,25 @@ function drawPattern(p) {
   } else {
     drawPaperBands(ctx, p.paper, t, shift, Math.min(w, h));
     drawEdgeStripes(ctx, p.paper.stripes, t, Math.min(w, h));
-    drawOrbitingContours(ctx, p.paper, t, w, h);
   }
   ctx.restore();
+  if (p.paper) {
+    const angle = p.paper.rotation + .8 * t;
+    if (p.perimeter && p.paperOffset) {
+      // Continue the same curve across the blue surround and the inset white paper.
+      const rim = p.perimeter.getContext("2d");
+      const width = p.perimeter.width / dpr, height = p.perimeter.height / dpr;
+      rim.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rim.clearRect(0, 0, width, height);
+      drawPerimeter(rim, width, height, angle);
+      ctx.save();
+      ctx.translate(-p.paperOffset.x, -p.paperOffset.y);
+      drawPerimeter(ctx, width, height, angle);
+      ctx.restore();
+    } else if (!p.perimeter) {
+      drawPerimeter(ctx, w, h, angle);
+    }
+  }
   drawPortraitOverlay(p);
 }
 
@@ -712,12 +721,13 @@ function drawField(field, dt) {
 }
 const canvasResize = new ResizeObserver(() => {
   for (const p of patterns) {
-    measurePortraitOverlay(p);
+    measureCardLayers(p);
     drawPattern(p);
   }
 });
 for (const p of patterns) {
   canvasResize.observe(p.canvas);
+  if (p.perimeter) canvasResize.observe(p.perimeter);
   if (p.overlay) canvasResize.observe(p.overlay.parentElement);
 }
 const fieldResize = new ResizeObserver(() => {
