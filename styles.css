@@ -121,14 +121,15 @@ button:disabled{opacity:.6;cursor:wait}
   inset:var(--paper-top) var(--rim) var(--paper-bottom);border-radius:2.9cqmin
 }
 .card-print{position:absolute;top:0;bottom:var(--paper-bottom);left:50%;transform:translateX(-50%);width:var(--print-width)}
-.card-header-image{
+.card-header{
   position:absolute;left:50%;transform:translateX(-50%);
-  top:calc((100% - var(--paper-bottom)) * .0685);
-  width:calc(var(--print-width) * .087 + 10px);height:auto;
+  top:calc((100% - var(--paper-bottom)) * .0685 + 15px);
+  width:calc(var(--print-width) * .087 + 10px);
   /* Short previews have less room between the header and the portrait. */
   max-width:max(0px,calc(12cqh - 20px));
-  aspect-ratio:1;object-fit:cover
 }
+.card-header-image{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.card-header-label{position:absolute;left:100%;top:50%;transform:translateY(-50%);color:var(--studio-blue);font:600 14px/1 Arial,sans-serif}
 .portrait-details{position:absolute;top:50.4%;width:100%;transform:translateY(-50%)}
 .portrait-frame{position:relative;margin-inline:auto;width:64%;aspect-ratio:186/239;overflow:hidden;--notch-width:max(26%,calc(var(--badge-length,2) * 7cqw + 2.5cqw))}
 .portrait-art{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(140deg,#e8eee3,#c8d6cb)}
