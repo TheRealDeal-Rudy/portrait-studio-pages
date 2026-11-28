@@ -503,6 +503,43 @@ function drawPaperBands(ctx, motion, t, shift, shortSide) {
   ctx.restore();
 }
 
+const contourLoop = new Path2D(
+  "M .98 -.08 C 1.02 .35 .66 .56 .39 .83 C .10 1.10 -.30 .94 -.55 .74 " +
+  "C -.81 .54 -1.01 .28 -.94 -.10 C -.89 -.44 -.64 -.85 -.25 -.92 " +
+  "C .05 -.98 .25 -.77 .54 -.71 C .87 -.64 1.05 -.40 .98 -.08 Z"
+);
+const contourOrbits = [
+  { distance: .34, size: .105, speed: 1.55 },
+  { distance: .25, size: .075, speed: -1.9 },
+  { distance: .42, size: .085, speed: 1.25 }
+];
+
+function drawOrbitingContours(ctx, motion, t, w, h) {
+  const shortSide = Math.min(w, h);
+  ctx.save();
+  ctx.translate(.5, .49);
+  // Use the same distance on both axes, including on tall phone screens.
+  ctx.scale(shortSide / w, shortSide / h);
+  ctx.globalAlpha = .75;
+  for (const [i, orbit] of contourOrbits.entries()) {
+    const phase = motion.rotation + i * 2 * Math.PI / contourOrbits.length;
+    const angle = phase + t * orbit.speed;
+    const distance = orbit.distance * (1 + .07 * Math.sin(3 * angle + phase));
+    ctx.save();
+    ctx.translate(distance * Math.cos(angle), distance * Math.sin(angle));
+    ctx.rotate(phase - .65 * angle);
+    ctx.scale(orbit.size, orbit.size);
+    ctx.strokeStyle = stripeInk(ctx.createLinearGradient(-1, -.15, 1, .15), .54);
+    ctx.lineWidth = .85 / (shortSide * orbit.size);
+    for (let strand = 0; strand < 4; strand++) {
+      ctx.stroke(contourLoop);
+      ctx.scale(.90, .88);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawPattern(p) {
   const { canvas, ctx, t, shift } = p;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -531,6 +568,7 @@ function drawPattern(p) {
   } else {
     drawPaperBands(ctx, p.paper, t, shift, Math.min(w, h));
     drawEdgeStripes(ctx, p.paper.stripes, t, Math.min(w, h));
+    drawOrbitingContours(ctx, p.paper, t, w, h);
   }
   ctx.restore();
   drawPortraitOverlay(p);
@@ -538,10 +576,11 @@ function drawPattern(p) {
 
 function newPass(opening = false) {
   const duration = between(35, 47);
-  const sides = ["top", "right", "bottom", "left"];
-  const anchor = opening ? between(.86, .98) : between(.08, .92);
+  const sides = ["right", "bottom", "left"];
+  const side = opening ? "right" : sides[Math.floor(Math.random() * sides.length)];
+  const anchor = between(side === "bottom" ? .08 : .28, .92);
   return {
-    age: 0, duration, side: opening ? "top" : sides[Math.floor(Math.random() * sides.length)],
+    age: 0, duration, side,
     anchor, drift: (anchor > .5 ? -1 : 1) * between(.08, .22),
     stretch: between(1.18, 1.75), gap: between(.045, .10),
     peakAt: duration * between(.28, .72),
@@ -567,6 +606,7 @@ function measureField(field) {
   field.height = height;
   if (!width || !height) return;
   const paper = field.paper.getBoundingClientRect();
+  field.topClearance = Math.max(12, paper.top - bounds.top);
   const qr = field.qr.getBoundingClientRect();
   const centerX = bounds.left + width / 2;
   const centerY = bounds.top + height / 2;
@@ -596,7 +636,9 @@ function measureField(field) {
 
 function radiusForCoverage(field, centerX, centerY, aspect, share) {
   const target = share * field.exposedArea;
-  let low = 0, high = 2 * Math.hypot(field.width, field.height);
+  // The transparent tip of the ellipse can rise only to the paper's top margin.
+  // Capping the radius keeps the soft fade intact even on the largest pass.
+  let low = 0, high = Math.max(0, centerY + field.height / 2 - field.topClearance);
   while (high - low > .25) {
     const radius = (low + high) / 2;
     let area = 0;
@@ -642,8 +684,8 @@ function drawField(field, dt) {
   }
   const pass = field.pass, progress = pass.age / pass.duration;
   const swell = Math.sin(Math.PI * progress) ** 2;
-  const horizontal = pass.side === "top" || pass.side === "bottom";
-  const outward = pass.side === "top" || pass.side === "left" ? -1 : 1;
+  const horizontal = pass.side === "bottom";
+  const outward = pass.side === "left" ? -1 : 1;
   const size = Math.min(w, h);
   const along = pass.anchor + pass.drift * swell - .5;
   const gap = size * pass.gap * (1 - .4 * swell);
