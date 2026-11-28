@@ -64,7 +64,7 @@ function fillCard(host, data) {
 
 const cardResize = new ResizeObserver(entries => {
   for (const { target } of entries) {
-    fitText(target.querySelector(".card-name"), 8.25);
+    fitText(target.querySelector(".card-name"), 8.75);
     fitText(target.querySelector(".card-detail"), 5.5);
   }
 });
