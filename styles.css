@@ -52,7 +52,6 @@ h1 em{font-family:"Instrument Serif",Georgia,serif;font-weight:400;color:#426e53
 .lanyard{z-index:2;position:absolute;bottom:calc(100% + 20px);width:30px;height:340px;left:calc(50% - 15px);border:1px solid #183e2e;transform-origin:bottom;transform:rotate(8deg);border-radius:2px;background:repeating-linear-gradient(83deg,#204535 0 1px,transparent 1px 3px),repeating-linear-gradient(0deg,#3c614b 0 1px,#244835 1px 3px);box-shadow:4px 7px 6px #38573c2e,inset 2px 0 0 #6b8b71,inset -2px 0 0 #142e23}
 .clip{position:absolute;z-index:3;left:calc(50% - 7px);bottom:calc(100% - 14px);height:38px;width:14px;border:3px solid #839689;border-radius:7px 7px 6px 6px;background:linear-gradient(90deg,#ffffff40,#d8e2db20);box-shadow:inset 1px 0 0 #fff,1px 1px 2px #415349,0 0 0 1px #c1cdc3}
 .sample-mast{position:absolute;left:7cqw;right:7cqw;top:12cqw;display:flex;align-items:center;gap:2cqw;font-weight:730;font-size:6cqw;letter-spacing:-.065em}
-.sample-mast img{width:7.5cqw;height:7.5cqw}
 .sample-mast span{margin-left:auto;font-size:3.5cqw;letter-spacing:.01em;font-weight:550;color:#51685b}
 .sample-photo{position:absolute;top:27cqw;left:15cqw;width:70cqw;height:76cqw;overflow:hidden;--notch-width:26%}
 .sample-photo img,.portrait{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
@@ -138,9 +137,9 @@ button:disabled{opacity:.6;cursor:wait}
   width:calc(var(--print-width) * .087 + 10px);
   /* Short previews have less room between the header and the portrait. */
   max-width:max(0px,calc(12cqh - 20px));
+  display:grid;place-content:center;aspect-ratio:1;
+  color:var(--forest);font:650 14px/1 "DM Sans",sans-serif
 }
-.card-header-image{display:block;width:100%;aspect-ratio:1;object-fit:cover}
-.card-header-label{position:absolute;left:100%;top:50%;transform:translateY(-50%);color:var(--forest);font:650 14px/1 "DM Sans",sans-serif}
 .portrait-details{position:absolute;top:50.4%;width:100%;transform:translateY(-50%)}
 .portrait-frame{position:relative;margin-inline:auto;width:64%;aspect-ratio:186/239;overflow:hidden;--notch-width:max(26%,calc(var(--badge-length,2) * 7cqw + 2.5cqw))}
 .portrait-art{position:absolute;inset:0;display:grid;place-items:center}

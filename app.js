@@ -358,9 +358,11 @@ function measureCardLayers(p) {
   p.overlay.width = Math.round(frame.width * dpr);
   p.overlay.height = Math.round(frame.height * dpr);
   const stage = p.field.element.getBoundingClientRect();
-  p.perimeter.width = Math.round(stage.width * dpr);
-  p.perimeter.height = Math.round(stage.height * dpr);
-  p.paperOffset = { x: paper.left - stage.left, y: paper.top - stage.top };
+  if (p.perimeter) {
+    p.perimeter.width = Math.round(stage.width * dpr);
+    p.perimeter.height = Math.round(stage.height * dpr);
+    p.paperOffset = { x: paper.left - stage.left, y: paper.top - stage.top };
+  }
   p.overlayFrame = { x: frame.left - stage.left, y: frame.top - stage.top, width: frame.width, height: frame.height };
   p.overlayRegion = [
     (frame.left - paper.left) / paper.width, (frame.top - paper.top) / paper.height,
@@ -516,20 +518,14 @@ const perimeterPath = new Path2D(
 function drawPerimeter(ctx, width, height, angle) {
   // Between the short half-side and half-diagonal: arcs cross the edges on any aspect ratio.
   const radius = .445 * Math.hypot(width, height);
-  const spacing = Math.min(width, height) * .009;
   ctx.save();
   ctx.translate(width / 2, height / 2);
   ctx.rotate(angle);
   ctx.globalAlpha = .78;
   ctx.strokeStyle = stripeInk(ctx.createLinearGradient(-radius, 0, radius, 0), .55);
-  for (let strand = 0; strand < 4; strand++) {
-    const r = radius + strand * spacing;
-    ctx.save();
-    ctx.scale(r, r);
-    ctx.lineWidth = .85 / r;
-    ctx.stroke(perimeterPath);
-    ctx.restore();
-  }
+  ctx.scale(radius, radius);
+  ctx.lineWidth = 1.1 / radius;
+  ctx.stroke(perimeterPath);
   ctx.restore();
 }
 
@@ -563,22 +559,18 @@ function drawPattern(p) {
     drawEdgeStripes(ctx, p.paper.stripes, t, Math.min(w, h));
   }
   ctx.restore();
-  if (p.paper) {
+  if (p.perimeter && p.paperOffset) {
+    // Only the full card has this screen-sized contour. The thumbnail keeps its paper ribbons.
     const angle = p.paper.rotation + .8 * t;
-    if (p.perimeter && p.paperOffset) {
-      // Continue the same curve across the blue surround and the inset white paper.
-      const rim = p.perimeter.getContext("2d");
-      const width = p.perimeter.width / dpr, height = p.perimeter.height / dpr;
-      rim.setTransform(dpr, 0, 0, dpr, 0, 0);
-      rim.clearRect(0, 0, width, height);
-      drawPerimeter(rim, width, height, angle);
-      ctx.save();
-      ctx.translate(-p.paperOffset.x, -p.paperOffset.y);
-      drawPerimeter(ctx, width, height, angle);
-      ctx.restore();
-    } else if (!p.perimeter) {
-      drawPerimeter(ctx, w, h, angle);
-    }
+    const rim = p.perimeter.getContext("2d");
+    const width = p.perimeter.width / dpr, height = p.perimeter.height / dpr;
+    rim.setTransform(dpr, 0, 0, dpr, 0, 0);
+    rim.clearRect(0, 0, width, height);
+    drawPerimeter(rim, width, height, angle);
+    ctx.save();
+    ctx.translate(-p.paperOffset.x, -p.paperOffset.y);
+    drawPerimeter(ctx, width, height, angle);
+    ctx.restore();
   }
   drawPortraitOverlay(p);
 }
